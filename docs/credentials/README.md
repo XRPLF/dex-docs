@@ -152,7 +152,7 @@ The `Flags` field can contain the following values:
 
 [^3]: Credential added to both directories during creation: [`CredentialCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/credentials/CredentialCreate.cpp#L154-L183)
 [^4]: Deletion authorization: [`Credentials.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/credentials/CredentialDelete.cpp#L89-L94)
-[^6]: [`LedgerFormats.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/protocol/LedgerFormats.cpp#L13-L21), [`SponsorHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/ledger/helpers/SponsorHelpers.cpp#L267-L285)
+[^6]: [`LedgerFormats.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/protocol/LedgerFormats.cpp#L13-L21), [`SponsorHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/ledger/helpers/SponsorHelpers.cpp#L271-L291)
 - Self-issued credentials (issuer == subject) automatically have `lsfAccepted` set during creation.
 
 ### 2.1.3. Pseudo-accounts
@@ -189,7 +189,7 @@ The owner reserve is calculated as `incrementalReserve` (the per-object owner re
 
 Under the `Sponsor` amendment (XLS-68), a credential's reserve can be covered by a reserve sponsor recorded in the credential's `Sponsor` field. The sponsor then bears the reserve in place of the issuer or subject. Sponsorship does not carry over automatically when the subject accepts. Deletion releases the reserve against the recorded sponsor. The sponsorship mechanism is described in the [transactions documentation](../transactions/README.md).[^7]
 
-[^7]: [`SponsorHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/ledger/helpers/SponsorHelpers.cpp#L28-L61), [`CredentialCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/credentials/CredentialCreate.cpp#L141-L170), [`CredentialAccept.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/credentials/CredentialAccept.cpp#L96-L134), [`CredentialHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/ledger/helpers/CredentialHelpers.cpp#L97-L101)
+[^7]: [`SponsorHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/ledger/helpers/SponsorHelpers.cpp#L29-L64), [`CredentialCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/credentials/CredentialCreate.cpp#L141-L170), [`CredentialAccept.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/credentials/CredentialAccept.cpp#L96-L134), [`CredentialHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/ledger/helpers/CredentialHelpers.cpp#L97-L101)
 
 # 3. Transactions
 

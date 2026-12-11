@@ -142,15 +142,17 @@ When `build_path` is `true`:
 - [Pathfinding](../path_finding/README.md) runs automatically using the `path_search_old` configuration value
 - Up to 4 best paths are found and inserted into the `Paths` field[^build-path]
 - Rejected if `Paths` is already specified
+- Rejected if `Amount` or `SendMax` is not a valid asset[^build-path-asset]
 - Rejected for XRP-to-XRP payments
 
 [^build-path]: [`TransactionSign.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/xrpld/rpc/detail/TransactionSign.cpp#L315-L321)
+[^build-path-asset]: [`TransactionSign.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/xrpld/rpc/detail/TransactionSign.cpp#L276-L288)
 
 ### 3.1.1. Failure Conditions
 
 **Static validation**[^static-validation]
 
-[^static-validation]: Static validation (preflight): [`checkExtraFeatures`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L86-L93), [`getFlagsMask`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L97-L109), [`preflight`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L113-L287)
+[^static-validation]: Static validation (preflight): [`checkExtraFeatures`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L86-L93), [`getFlagsMask`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L97-L109), [`preflight`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L113-L295)
 [^sponsor-created-account]: [`Payment.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L125-L138), [`Payment.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L399-L423), [`Payment.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L495-L521)
 
 The following preflight failure conditions apply. Cases that depend on a specific amendment are noted inline:
@@ -188,6 +190,7 @@ The following preflight failure conditions apply. Cases that depend on a specifi
 - `temBAD_SEND_XRP_PARTIAL`: XRP->XRP payment has `tfPartialPayment` flag.
 - `temBAD_SEND_XRP_LIMIT`: XRP->XRP payment has `tfLimitQuality` flag, or MPT->MPT payment has `tfLimitQuality` flag (only if [MPTokensV2](https://xrpl.org/resources/known-amendments#mptokensv2) amendment is not enabled).
 - `temBAD_SEND_XRP_NO_DIRECT`: XRP->XRP payment has `tfNoRippleDirect` flag, or MPT->MPT payment has `tfNoRippleDirect` flag (only if [MPTokensV2](https://xrpl.org/resources/known-amendments#mptokensv2) amendment is not enabled).
+- `temBAD_PATH`: a path element in `Paths` names no account, currency, MPT or issuer. Enforced under the `fixCleanup3_5_0` amendment.[^empty-path-element]
 
 **Validation against the ledger view**[^preclaim-validation]
 
@@ -196,6 +199,7 @@ The following preflight failure conditions apply. Cases that depend on a specifi
 [^delivermin-checks]: DeliverMin checked for legal amount and positive value: [`Payment.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L247-L266)
 [^domainid-zero]: [`Payment.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L128-L132)
 [^preflight-universal]: [`Transactor.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/Transactor.cpp#L260-L267)
+[^empty-path-element]: [`Payment.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L285-L289)
 
 - Destination account does not exist:
     - `tecNO_DST`: payment is not XRP

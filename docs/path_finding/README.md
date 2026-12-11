@@ -279,7 +279,7 @@ Unless the user is trying to convert the entire possible amount of an asset, whe
 
 Paths are ranked by quality first (lower cost is better), then by liquidity (higher is better), then by path length (shorter is better)[^rank-sort]. In this example, quality alone determines the order: Path 2 (1.04), Path 1 (1.05), Path 3 (1.06). When the user is converting the entire possible amount of an asset, quality is ignored and paths are ranked by liquidity first.
 
-[^min-liquidity]: Minimum liquidity calculation: [`Pathfinder.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/xrpld/rpc/detail/Pathfinder.cpp#L182-L186)
+[^min-liquidity]: Minimum liquidity calculation: [`PathfinderUtils.h`](https://github.com/XRPLF/rippled/blob/3.5.0/src/xrpld/rpc/detail/PathfinderUtils.h#L36-L50)
 
 [^max-paths]: Maximum paths constant: [`TransactionSign.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/xrpld/rpc/detail/TransactionSign.cpp#L317-L321)
 
@@ -1078,7 +1078,7 @@ OrderBookDB maintains four separate indexes for both offer-based order books and
 
 ### 4.5.1. OrderBookDB Construction
 
-On startup, `OrderBookDB.update()` ([OrderBookDBImpl.cpp:91-219](https://github.com/XRPLF/rippled/blob/3.2.0/src/xrpld/app/ledger/OrderBookDBImpl.cpp#L91-L219)) scans the entire ledger looking for two types of entries:
+On startup, `OrderBookDB.update()` ([OrderBookDBImpl.cpp:93-267](https://github.com/XRPLF/rippled/blob/3.5.0/src/xrpld/app/ledger/OrderBookDBImpl.cpp#L93-L267)) scans the entire ledger looking for two types of entries:
 
 **1. Order book directories (`ltDIR_NODE` with `sfExchangeRate`):**
 

@@ -104,7 +104,7 @@ The fee and sequence number are applied to the base ledger view by the transacto
 - `sb`: the crossing results, the deletions of offers consumed or removed during crossing, and the new resting offer
 - `sbCancel`: the deletion of offers marked for permanent removal during crossing, such as expired, already-unfunded, invalid, no-longer-in-domain, or directly self-crossable offers, and MPT offers whose crossing arithmetic overflows[^mpt-overflow-evict]
 
-[^mpt-overflow-evict]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/BookStep.cpp#L846-L867), [`OfferStream.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/OfferStream.cpp#L335-L367)
+[^mpt-overflow-evict]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L1034-L1049), [`OfferStream.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/OfferStream.cpp#L335-L367)
 
 When the offer will not be placed (a `tfFillOrKill` offer that cannot fully cross, or a `tfImmediateOrCancel` offer that crosses nothing), `sbCancel` is applied instead of `sb`. This discards the crossing and placement work while keeping the fee and permanent offer cleanup. See [Ledger Views and Sandboxes](../transactions/README.md#5-ledger-views-and-sandboxes) for how sandboxes provide atomic state changes.
 
@@ -189,7 +189,7 @@ Auto-bridging is used only when both `takerPays` and `takerGets` are non-XRP cur
 The Flow engine evaluates both paths and selects the one(s) providing the best quality, allowing offers to execute through whichever route offers better pricing.
 
 [^auto-bridging-path]: Auto-bridging path construction: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L410-L412)
-[^passive-threshold]: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L394-L397)
+[^passive-threshold]: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L512-L519)
 
 ### 1.2.4. Creating the Residual Offer
 
@@ -216,8 +216,10 @@ Both calculations preserve the original offer's quality, the `takerGets : takerP
 **Special cases:**
 - If the offer is not filled at all, the original offer is recorded on the ledger, unless it is an ImmediateOrCancel or FillOrKill offer (which are never placed) or the account lacks the reserve for a new offer[^offer-reserve]
 - If, after partial filling, the signing account no longer has a positive balance in the `takerGets` currency, the remaining offer is not created[^no-balance-no-offer]. This check is skipped when `takerGets` is an MPT and the creator is its issuer (an issuer can supply the MPT without holding a balance), so the residual offer is still created in that case
+- If the remaining `takerPays` is an MPT and, multiplied by the transfer rate, exceeds the maximum MPT amount, the remaining offer is not created. If nothing crossed, the transaction fails with `tecKILLED` (requires `MPTokensV2` amendment)[^mpt-fee-cannot-rest]
 
-[^mpt-fee-roundup]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/BookStep.cpp#L785-L801)
+[^mpt-fee-cannot-rest]: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L959-L988)
+[^mpt-fee-roundup]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L879-L918)
 [^buy-offer-residual]: Buy offer residual calculation: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L527-L533)
 [^sell-offer-residual]: Sell offer residual calculation: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L501-L520)
 [^no-balance-no-offer]: No balance check after crossing: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L480-L486)
@@ -237,9 +239,9 @@ Different asset types have different internal representations:
 - Upper 8 bits: exponent + 100
 - Lower 56 bits: mantissa
 
-`getRate` returns the rate `0` in three cases: when `takerGets` is zero, when the computed rate rounds to zero (the offer is 'too good' to represent), or when the computation overflows. Under the MPTokensV2 amendment, an offer with rate `0` skips `TickSize` rounding so it can still cross, and its remainder is never placed: if nothing crossed, the transaction fails with `tecKILLED`, otherwise it succeeds without a resting offer.[^zero-rate]
+`getRate` returns the rate `0` in three cases: when `takerGets` is zero, when the computed rate rounds to zero (the offer is 'too good' to represent), or when the computation overflows. An offer with rate `0` skips `TickSize` rounding so it can still cross, and its remainder is never placed: if nothing crossed, the transaction fails with `tecKILLED`, otherwise it succeeds without a resting offer (requires `MPTokensV2` amendment).[^zero-rate]
 
-[^zero-rate]: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L721-L726), [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L873-L885)
+[^zero-rate]: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L807-L812), [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L974-L988)
 [^repr-xrp]: [`STAmount.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/protocol/STAmount.h#L55)
 [^repr-iou]: [`STAmount.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/protocol/STAmount.h#L47-L53)
 [^repr-mpt]: [`Protocol.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/protocol/Protocol.h#L234)
@@ -537,6 +539,9 @@ For this reason, certain `tec` outcomes are covered in the [state changes](#3112
   - `takerPays` issuer account has a flag `lsfRequireAuth` and there is a trust line between signing account and the issuer account, but it is not authorized:[^checkAcceptAsset-noauth]
       - `terNO_AUTH`: `tapRETRY` enabled
       - `tecNO_AUTH`: `tapRETRY` is not enabled.
+  - `takerPays` is an AMM's LP token and the signing account is not authorized for at least one of the pool assets (requires `fixCleanup3_5_0` amendment):[^checkAcceptAsset-lptoken]
+      - `terNO_LINE` or `terNO_AUTH`: `tapRETRY` enabled
+      - `tecNO_LINE` or `tecNO_AUTH`: `tapRETRY` is not enabled.
   - `tecFROZEN`: trust line between signing account and the `takerPays` issuer account is deeply frozen, either on low or high
     side.
   - `takerPays` is an IOU issued by an account other than the signing account, the issuer has `lsfDisallowIncomingTrustline`, and no trust line for the `takerPays` currency exists between the signing account and the issuer. Receiving the IOU would require a new trust line that the issuer does not allow:[^disallow-incoming]
@@ -555,6 +560,7 @@ For this reason, certain `tec` outcomes are covered in the [state changes](#3112
 **MPT-specific validations**: When either `takerPays` or `takerGets` is an MPT, the transaction is validated using [`canTrade`](../mpts/README.md#361-cantrade). See [MPT Validation Functions](../mpts/README.md#36-mpt-validation-functions) for complete details on validation logic and error conditions.
 
 [^checkAcceptAsset-noauth]: Unauthorized trust line returns auth errors: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L307)
+[^checkAcceptAsset-lptoken]: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L351-L367)
 [^checkAcceptAsset-mpt-auth]: MPT authorization via requireAuth with WeakAuth: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L330-L340), [`View.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/ledger/helpers/MPTokenHelpers.cpp#L360-L384)
 [^disallow-incoming]: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L280-L323)
 [^domain-expired]: [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L241-L270), [`OfferCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/dex/OfferCreate.cpp#L1026-L1045), [`CredentialHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/ledger/helpers/CredentialHelpers.cpp#L334-L368)
@@ -608,7 +614,7 @@ For this reason, certain `tec` outcomes are covered in the [state changes](#3112
 
 
 - Order books are **registered** in `OrderBookDB` (if not already present):
-    - Trading pair registered for the offer's assets and domain. See [OrderBookDB documentation](../path_finding/README.md#26-orderbookdb) for details.
+    - Trading pair registered for the offer's assets and domain. See [OrderBookDB documentation](../path_finding/README.md#45-orderbookdb) for details.
 
 
 - `Credential` objects are **deleted**:

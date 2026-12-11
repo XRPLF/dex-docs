@@ -38,7 +38,7 @@ Under the `fixCleanup3_3_0` amendment, the freeze rules relax as described in th
 
 Under the `fixCleanup3_4_0` amendment, the mode dispatch is wrapped in the same guard as in [deposit](deposit.md#2-deposit-logic). This one is defense in depth: no known withdrawal path can produce an out-of-range amount, since `preclaim` bounds requested amounts by the pool balances.
 
-[^applyGuts]: AMMWithdraw::applyGuts: [AMMWithdraw.cpp](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/dex/AMMWithdraw.cpp#L337-L486)
+[^applyGuts]: AMMWithdraw::applyGuts: [AMMWithdraw.cpp](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/AMMWithdraw.cpp#L338-L484)
 
 ## 2.1. Pseudo-Code
 
@@ -309,7 +309,7 @@ The `withdraw()` function[^withdraw] serves as the final common pathway for all 
 
 Under `fixCleanup3_3_0` together with `fixAMMv1_3`, `applyGuts` runs the pool product check described in [Precision and Rounding](helpers.md#2-precision-and-rounding) after the mode handlers return. See the [failure conditions](README.md#332-failure-conditions) for the resulting `tecPRECISION_LOSS`.
 
-[^withdraw]: AMMWithdraw::withdraw: [AMMWithdraw.cpp](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/dex/AMMWithdraw.cpp#L537-L818)
+[^withdraw]: AMMWithdraw::withdraw: [AMMWithdraw.cpp](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/AMMWithdraw.cpp#L535-L816)
 
 This function orchestrates a sequenced validation and execution flow. It begins by verifying the withdrawer holds sufficient LP tokens to redeem, then enforces pool integrity constraints that prevent malformed states. 
 
