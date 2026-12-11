@@ -504,10 +504,10 @@ Several AMM transactions (`AMMCreate`, `AMMDeposit`, `AMMWithdraw`, `AMMBid`) us
 
 **For XRP transfers:**
 - `tecFAILED_PROCESSING` or `telFAILED_PROCESSING`: Sender has insufficient XRP balance to complete the transfer (after paying transaction fees and maintaining reserve requirements)[^xrp-insufficient-balance]
-- With [fixAMMv1_1](https://xrpl.org/resources/known-amendments#fixammv1_1): `tecINTERNAL` if the transfer amount is negative[^xrp-negative-check]
+- `tecINTERNAL` if the transfer amount is negative[^xrp-negative-check]
 
 [^xrp-insufficient-balance]: Insufficient XRP balance check: [`TokenHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/ledger/helpers/TokenHelpers.cpp#L886-L892)
-[^xrp-negative-check]: Negative amount check with fixAMMv1_1: [`TokenHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/ledger/helpers/TokenHelpers.cpp#L825-L830)
+[^xrp-negative-check]: Negative amount check: [`TokenHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/ledger/helpers/TokenHelpers.cpp#L993-L999)
 
 **For IOU transfers:**
 - Calls `directSendNoLimitIOU()`[^iou-ripple-send] which then calls `directSendNoFeeIOU()`[^iou-ripple-credit] and may call `issueIOU()`[^iou-issue] or `redeemIOU()`[^iou-redeem]
@@ -900,9 +900,9 @@ The withdrawal mode is determined by exactly one of these flags (enforced by che
 
 **Validation during doApply**[^ammwithdraw-doapply-validation]
 
-[^ammwithdraw-doapply-validation]: Validation during doApply: [`AMMWithdraw.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/dex/AMMWithdraw.cpp#L337-L486)
+[^ammwithdraw-doapply-validation]: Validation during doApply: [`AMMWithdraw.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/AMMWithdraw.cpp#L338-L484)
 
-- With [fixAMMv1_1](https://xrpl.org/resources/known-amendments#fixammv1_1): `tecAMM_INVALID_TOKENS`: LP token balance adjustment failed. When the withdrawer is the only remaining LP, if their LP token balance differs from the AMM's `LPTokenBalance` by more than 0.1%, the withdrawal fails. If the difference is within 0.1%, the AMM's `LPTokenBalance` is adjusted to match the account's balance to allow full withdrawal despite rounding errors.
+- `tecAMM_INVALID_TOKENS`: LP token balance adjustment failed. When the withdrawer is the only remaining LP, if their LP token balance differs from the AMM's `LPTokenBalance` by more than 0.1%, the withdrawal fails. If the difference is within 0.1%, the AMM's `LPTokenBalance` is adjusted to match the account's balance to allow full withdrawal despite rounding errors.
 - `tecINTERNAL`: AMM ledger entry does not exist (should not happen if preclaim succeeded)
 - `tecAMM_BALANCE`:
   - Withdrawing one side of the pool (one asset amount equals pool balance but the other doesn't)
@@ -1042,7 +1042,7 @@ See [Bidding documentation](bidding.md) for more details.
 
 **Validation against the ledger view**[^ammbid-preclaim-validation]
 
-[^ammbid-preclaim-validation]: Validation against ledger view (preclaim): [`AMMBid.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/dex/AMMBid.cpp#L106-L177)
+[^ammbid-preclaim-validation]: Validation against ledger view (preclaim): [`AMMBid.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/AMMBid.cpp#L105-L190)
 
 - `terNO_AMM`: AMM ledger entry does not exist for specified asset pair
 - `tecAMM_EMPTY`: AMM has zero LP tokens outstanding
@@ -1052,13 +1052,16 @@ See [Bidding documentation](bidding.md) for more details.
   - Account holds zero LP tokens (not an LP)
   - `BidMin` or `BidMax` is greater than the account's LP token holdings, or greater than or equal to the AMM's total LP token balance
   - `BidMin` > `BidMax`
+- `tecNO_LINE` or `tecNO_AUTH`: (with `fixCleanup3_5_0`) the account is not authorized for at least one of the pool assets
 
 **Validation during doApply**[^ammbid-doapply-validation]
 
-[^ammbid-doapply-validation]: Validation during doApply: [`AMMBid.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/dex/AMMBid.cpp#L178-L377)
+[^ammbid-doapply-validation]: Validation during doApply: [`AMMBid.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/dex/AMMBid.cpp#L192-L410)
 
 - `tecAMM_FAILED`: Computed price exceeds `BidMax`. Under `fixCleanup3_4_0`, a zero-fee AMM floors the computed price at the [minimum slot price](bidding.md#41-minimum-slot-price) evaluated with a trading fee of 1, so a `BidMax` below that floor also fails
 - `tecAMM_INVALID_TOKENS`: Pay price exceeds LP token holdings
+- `tecPRECISION_LOSS`: (with `fixCleanup3_5_0`) the computed price or the burned amount rounds to zero LP tokens
+- `tecAMM_FAILED`: (with `fixCleanup3_5_0`) the burn would leave the LP token balance below `sqrt(asset1 * asset2) / 10,000`
 - Propagate errors from `accountSend()` when transferring LP tokens between bidder, previous holder, and AMM account (see [Common Error Codes from accountSend()](#common-error-codes-from-accountsend))
 
 ### 3.5.2. State Changes

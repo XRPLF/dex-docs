@@ -264,7 +264,7 @@ flowchart LR
 
 **Step Implementations:**
 
-Each step type inherits from the `Step` interface through a `StepImp` template base class and implements methods for reverse pass calculation (`revImp`), forward pass calculation (`fwdImp`), quality estimation (`qualityUpperBound`), and validation (`check`) - see [step methods documentation](steps.md#13-methods) for details. The `revImp`/`fwdImp`/`qualityUpperBound` methods back the `Step` virtual interface. `check` does not. It is a separate method defined on each concrete step type, including its payment and offer-crossing variants. Each step type is implemented as a base class with derived classes for payments and offer crossing. Payment variants enforce trust line limits and the offer owner pays transfer fees. Offer crossing variants waive trust line limits for the destination step and the taker pays transfer fees.
+Each step type inherits from the `Step` interface through a `StepImp` template base class and implements methods for reverse pass calculation (`revImp`), forward pass calculation (`fwdImp`), quality estimation (`qualityUpperBound`), and validation (`check`) - see [step methods documentation](steps.md#13-methods) for details. The `revImp`/`fwdImp`/`qualityUpperBound` methods back the `Step` virtual interface. `check` does not. It is a separate method defined on each concrete step type, including its payment and offer-crossing variants. Each step type is implemented as a base class with derived classes for payments and offer crossing. Payment variants enforce trust line limits and the taker pays transfer fees. Offer crossing variants waive trust line limits for the destination step and the offer owner pays transfer fees.
 
 # 2. Terminology and Concepts
 
@@ -323,7 +323,7 @@ Each step type calculates quality differently:
 | **XRPEndpointStep** | Always `QUALITY_ONE` (1:1)[^xrp-quality] | Same[^xrp-quality-oc] |
 | **MPTEndpointStep** | Transfer rate only (applies only when issuing and previous step redeems)[^mpt-quality-issues] | Always `QUALITY_ONE`: during offer crossing, the previous step is always a BookStep that issues[^mpt-oc-prev-issues], so the transfer rate condition is never met |
 | **DirectStepI** | Trust line QualityIn/QualityOut[^direct-quality-payment] + issuer transfer rate (transfer rate applies only when issuing and previous step redeems)[^direct-quality-issues] | Always `QUALITY_ONE`: trust line quality settings are ignored[^direct-quality-oc] and the previous step is always a BookStep that issues[^direct-oc-prev-issues], so the transfer rate condition is also never met |
-| **BookStep** | Order book exchange rate + input transfer fee (when previous step redeems)[^book-quality-payment]. Output transfer fee does not apply for payments (`ownerPaysTransferFee` is false)[^book-owner-pays] | CLOB and multi-path AMM: no transfer fee adjustment[^book-quality-oc]. Single-path AMM (requires `fixAMMv1_1`): input transfer fee only (when previous step redeems)[^book-quality-oc-amm] |
+| **BookStep** | Order book exchange rate + input transfer fee (when previous step redeems)[^book-quality-payment]. Output transfer fee does not apply for payments (`ownerPaysTransferFee` is false)[^book-owner-pays] | CLOB and multi-path AMM: no transfer fee adjustment[^book-quality-oc]. Single-path AMM: input transfer fee only (when previous step redeems)[^book-quality-oc-amm] |
 
 See the [steps documentation](steps.md) for detailed quality calculations.
 
@@ -335,10 +335,10 @@ See the [steps documentation](steps.md) for detailed quality calculations.
 [^direct-quality-issues]: DirectStepI applies transfer rate in `qualitiesSrcIssues` only when `redeems(prevStepDebtDirection)`: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/DirectStep.cpp#L752-L771)
 [^direct-quality-oc]: DirectIOfferCrossingStep ignores trust line quality fields, always returns `QUALITY_ONE`: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/DirectStep.cpp#L382-L388)
 [^direct-oc-prev-issues]: DirectIOfferCrossingStep asserts previous step always issues: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/DirectStep.cpp#L296-L307)
-[^book-quality-payment]: BookPaymentStep `adjustQualityWithFees` applies input transfer fee when `redeems(prevStepDir)`: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L338-L362)
-[^book-owner-pays]: Output transfer fee requires `ownerPaysTransferFee_`, which is only true for offer crossing: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L356-L358)
-[^book-quality-oc]: BookOfferCrossingStep returns unmodified offer quality for CLOB and multi-path AMM: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L510-L546)
-[^book-quality-oc-amm]: Single-path AMM input transfer fee during offer crossing requires `fixAMMv1_1`: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L529-L545)
+[^book-quality-payment]: BookPaymentStep `adjustQualityWithFees` applies input transfer fee when `redeems(prevStepDir)`: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L377-L400)
+[^book-owner-pays]: Output transfer fee requires `ownerPaysTransferFee_`, which is true for offer crossing, `CheckCash` and `XChainBridge`: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L356-L358)
+[^book-quality-oc]: BookOfferCrossingStep returns unmodified offer quality for CLOB and multi-path AMM: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L548-L579)
+[^book-quality-oc-amm]: Single-path AMM input transfer fee during offer crossing: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L563-L578)
 
 The engine uses quality in two phases. Before executing a strand, it computes an estimated quality upper bound (the product of step quality estimates) to sort strands from best to worst and to filter out strands that fall below the `limitQuality` threshold. After executing a strand, it computes the actual quality from the execution results (actual input / actual output) and checks it against `limitQuality` again. The estimate and actual quality can differ because offers may be unfunded, balances may have changed, or rounding may have occurred. See [qualityUpperBound](#62-qualityupperbound) for details on strand sorting and filtering.
 
@@ -371,7 +371,7 @@ The `flow` function[^flow-entrypoint] is the entry point to the payment executio
 | `paths`                | User-provided paths to evaluate                                                                                                   | ✅ (but can be empty) |
 | `defaultPaths`         | Whether to add default direct path                                                                                                | ✅                    |
 | `partialPayment`       | Allow partial delivery                                                                                                            | ✅                    |
-| `ownerPaysTransferFee` | Whether offer owner pays transfer fees. For regular payments this is false, for offer crossings this is true.                     | ✅                    |
+| `ownerPaysTransferFee` | Whether offer owner pays transfer fees. For regular payments this is false. For offer crossings, `CheckCash` and `XChainBridge` this is true. | ✅                    |
 | `offerCrossing`        | Enum: No (if regular payment), Yes (if regular offer crossing), Sell (if Sell offer)                                              | ✅                    |
 | `limitQuality`         | Worst acceptable quality threshold                                                                                                | ❌                    |
 | `sendMax`              | Maximum amount sender willing to spend                                                                                            | ❌                    |
@@ -574,7 +574,7 @@ A **path** is a sequence of **path elements** that describe a route through whic
 | `limitQuality`         | The worst acceptable quality from a single strand                                                | ❌                    |
 | `sendMaxAsset`         | Maximum user is willing to spend - specifies the asset being spent (if different from deliver)   | ❌                    |
 | `path`                 | User-provided payment path - sequence of accounts and/or currency/issuer pairs to route through  | ✅ (but can be empty) |
-| `ownerPaysTransferFee` | If true, the offer owner pays transfer fees; if false, the taker pays                            | ✅                    |
+| `ownerPaysTransferFee` | If true, the offer owner pays the transfer fee on the asset the offer delivers. If false, the sender pays it | ✅                    |
 | `offerCrossing`        | Enum indicating if this is offer crossing (no/yes/sell)                                          | ✅                    |
 | `ammContext`           | Context for Automated Market Maker (AMM) related operations                                      | ❌                    |
 | `domainID`             | Domain identifier for the transaction                                                            | ❌                    |
@@ -1035,6 +1035,7 @@ Each iteration performs:
 
 4. **Evaluate each strand** in quality order:
     - If the strand's quality is below `limitQuality` (when defined), permanently remove it from consideration
+    - If the strand's best offers are unusable and other strands remain, remove those offers, end the iteration and sort the strands again (requires `fixCleanup3_5_0` amendment)[^ranked-fill]
     - If the strand is dry (no liquidity available), reject it and continue to the next strand
     - Otherwise, execute the strand:
         - Consume liquidity from the strand
@@ -1050,8 +1051,13 @@ Each iteration performs:
    - The maximum input amount has been exhausted (remainingIn <= 0, when sendMax is defined)
    - The maximum number of offers to consider has been reached (offersConsidered >= 1500)
 
+   An iteration that ended to sort the strands again does not terminate the loop.
 
-Throughout the strand evaluation, `strandsFlow` collects offers that are unusable and need to be removed (unfunded or expired offers). These offers are removed via `offerDelete()` calls on the [PaymentSandbox](../transactions/README.md#5-ledger-views-and-sandboxes) - a writable ledger view (an in-memory layer that tracks modifications before committing them to the actual ledger). If the payment succeeds, the PaymentSandbox is applied and the offer deletions propagate to the ledger. If the payment fails, the PaymentSandbox is discarded, but `strandsFlow` returns all collected `offersToRemove` to its caller, who is responsible for cleaning them up even on failure.
+
+Throughout the strand evaluation, `strandsFlow` collects offers that are unusable and need to be removed (unfunded or expired offers). These offers are removed via `offerDelete()` calls on the [PaymentSandbox](../transactions/README.md#5-ledger-views-and-sandboxes) - a writable ledger view (an in-memory layer that tracks modifications before committing them to the actual ledger). If the payment succeeds, the PaymentSandbox is applied and the offer deletions propagate to the ledger. If the payment fails, the PaymentSandbox is discarded, but `strandsFlow` returns all collected `offersToRemove` to its caller, who is responsible for cleaning them up even on failure. Under the `fixCleanup3_5_0` amendment, an offer that is unfunded only because an earlier iteration spent its owner's funds is not returned.[^rm-on-fail]
+
+[^ranked-fill]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L1021-L1028), [`StrandFlow.h`](https://github.com/XRPLF/rippled/blob/3.5.0/include/xrpl/tx/paths/detail/StrandFlow.h#L789-L804)
+[^rm-on-fail]: [`StrandFlow.h`](https://github.com/XRPLF/rippled/blob/3.5.0/include/xrpl/tx/paths/detail/StrandFlow.h#L882-L895)
 
 **Final Validation:**
 
@@ -1203,6 +1209,7 @@ def strandsFlow():
 
         # Walk strands best-first and take the first acceptable one.
         best = None
+        retried = False
         for strand in activeStrands:
             # Clear AMM liquidity flag before evaluating each strand
             ammContext.clear()
@@ -1219,6 +1226,13 @@ def strandsFlow():
             offersConsidered += f.offersUsed
 
             if not f.success or f.out == 0:
+                # Requires fixCleanup3_5_0: the strand's best offers were unusable and other
+                # strands remain, so end the iteration and sort the strands again
+                if sortAgain(f):
+                    requeue(strand)
+                    requeue(strands after this one)
+                    retried = True
+                    break
                 continue                  # strand is dry or failed
 
             # Reject the path if quality is below the limit quality. If we did reduce remaining
@@ -1244,7 +1258,7 @@ def strandsFlow():
         remove_dead_offers(sb)
 
         # Break out of while (outer) loop if we did not find a good strand or we used too many offers
-        if best is None or offersConsidered >= 1500:
+        if not retried and (best is None or offersConsidered >= 1500):
             break
 
     # Sum amounts from smallest to largest for better precision (avoids rounding errors)
@@ -1341,7 +1355,7 @@ A special case is handled when there is no positive `out` for the desired `limit
 [clob-b]: https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/protocol/QualityFunction.cpp#L18
 [outfromavgq]: https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/protocol/QualityFunction.cpp#L31-L42
 [^constant-quality]: See default `Step::getQualityFunc` implementation which returns `CLOBLikeTag` in [Steps.h](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/tx/paths/detail/Steps.h#L289-L295)
-[^dynamic-quality]: See `BookStep::getQualityFunc` implementation which checks `isConst()` and returns AMM quality function in [BookStep.cpp](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L590-L621), and `AMMOffer::getQualityFunc` in [AMMOffer.cpp](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/AMMOffer.cpp#L124-L129), which returns the dynamic `AMMTag` quality function only in single-path mode (in multi-path mode it returns a constant `CLOBLikeTag` function)
+[^dynamic-quality]: See `BookStep::getQualityFunc` implementation which checks `isConst()` and returns AMM quality function in [BookStep.cpp](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L621-L657), and `AMMOffer::getQualityFunc` in [AMMOffer.cpp](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/AMMOffer.cpp#L124-L129), which returns the dynamic `AMMTag` quality function only in single-path mode (in multi-path mode it returns a constant `CLOBLikeTag` function)
 [^isconst]: Quality functions constructed with `CLOBLikeTag` are constant (return `true` for `isConst()`), while those constructed with `AMMTag` are non-constant. See [QualityFunction.h](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/protocol/QualityFunction.h#L57-L60) 
 
 # 7. Single Strand Evaluation (strandFlow)
@@ -1687,7 +1701,7 @@ These errors occur during payment execution from different sources:
 
 ### 8.2.1. StrandFlow Errors[^strandflow-errors]
 
-[^strandflow-errors]: StrandFlow errors: [`StrandFlow.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/tx/paths/detail/StrandFlow.h#L635-L820)
+[^strandflow-errors]: StrandFlow errors: [`StrandFlow.h`](https://github.com/XRPLF/rippled/blob/3.5.0/include/xrpl/tx/paths/detail/StrandFlow.h#L735-L967)
 
 Errors returned by the main flow execution logic:
 
@@ -1711,9 +1725,9 @@ Errors returned by individual step implementations during strand construction or
 - `tecLOCKED`: MPT validation failure (see section 8.3)
 - `tecNO_PERMISSION`: MPT validation failure (see section 8.3)
 - `tecOBJECT_NOT_FOUND`: MPT validation failure (see section 8.3)
-- `tecINTERNAL` (raised by `RippleCalc.cpp` / `AMMHelpers.cpp`, not the step files):
-  - AMM freeze lookup fails since there is no AMM ledger item
-  - Exception thrown during flow execution
+- `tecINTERNAL`:
+  - AMM account exists but its AMM ledger entry does not (`StepChecks.h`, during `DirectStepI` validation)
+  - Exception thrown during flow execution (`RippleCalc.cpp`)
 
 ## 8.3. MPT-Specific Validations[^mpt-validations]
 

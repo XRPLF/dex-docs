@@ -296,9 +296,11 @@ Preflight validation is orchestrated by `Transactor::invokePreflight<T>()` which
      - Check for invalid pseudo-transaction flags
    - Verify `Account` field is present and not zero
    - Validate `Fee` field is XRP, non-negative, and within acceptable range
-   - Check signing key validity via `preflightCheckSigningKey()`
+   - Check signing key validity via `preflightCheckSigningKeys()`, for `SigningPubKey` and each `Signers` entry
+   - Reject weak Ed25519 signing keys (requires `fixCleanup3_5_0` amendment)
    - Verify `AccountTxnID` and `TicketSequence` are not both present (incompatible)
    - Check `tfInnerBatchTxn` flag validity
+   - Verify each array element uses the object field its array declares (requires `fixCleanup3_5_0` amendment)
 
 4. **preflightUniversal()**: Cross-cutting amount validation (Transactor base class method)
    - Runs after `preflight1()` and before the derived class's `preflight()`
@@ -605,6 +607,6 @@ The `BatchV1_1` amendment adds the `Batch` transaction, which wraps several inne
 
 [^fees]: [`Transactor.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/Transactor.cpp#L448-L473), [`Transactor.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/Transactor.cpp#L621-L695)
 [^reserves]: [`Fees.h`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/Fees.h#L46-L56), [`Payment.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L690-L713)
-[^sponsorship]: [`Transactor.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/Transactor.cpp#L175-L225), [`transactions.macro`](https://github.com/XRPLF/rippled/blob/3.4.0/include/xrpl/protocol/detail/transactions.macro#L1107-L1132), [`ledger_entries.macro`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/detail/ledger_entries.macro#L627-L637)
+[^sponsorship]: [`Transactor.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/Transactor.cpp#L220-L278), [`transactions.macro`](https://github.com/XRPLF/rippled/blob/3.4.0/include/xrpl/protocol/detail/transactions.macro#L1107-L1132), [`ledger_entries.macro`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/detail/ledger_entries.macro#L627-L637)
 [^sponsor-reserve]: [`LedgerFormats.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/protocol/LedgerFormats.cpp#L11-L21), [`AccountRootHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/ledger/helpers/AccountRootHelpers.cpp#L142-L200), [`AccountRootHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/ledger/helpers/AccountRootHelpers.cpp#L229-L266), [`AccountRootHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/ledger/helpers/AccountRootHelpers.cpp#L359-L378)
-[^batch]: [`Transactor.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/Transactor.cpp#L282-L290), [`apply.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/apply.cpp#L180-L204), [`Batch.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/system/Batch.cpp#L53-L156), [`Batch.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/system/Batch.cpp#L328-L335), [`Batch.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/system/Batch.cpp#L404-L556), [`TER.h`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/TER.h#L131)
+[^batch]: [`Transactor.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/Transactor.cpp#L282-L290), [`apply.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/apply.cpp#L180-L204), [`Batch.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/system/Batch.cpp#L53-L156), [`Batch.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/system/Batch.cpp#L328-L335), [`Batch.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/system/Batch.cpp#L489-L651), [`TER.h`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/TER.h#L131)

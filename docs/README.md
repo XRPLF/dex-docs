@@ -1,5 +1,5 @@
 > [!NOTE]
-> This documentation reflects the XRP Ledger release [3.4.0](https://github.com/XRPLF/rippled/tree/3.4.0).
+> This documentation reflects the XRP Ledger release [3.5.0](https://github.com/XRPLF/rippled/tree/3.5.0).
 
 > [!WARNING]
 > 🚧 This documentation is **work in progress**
