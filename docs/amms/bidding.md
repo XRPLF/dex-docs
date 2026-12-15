@@ -93,7 +93,9 @@ def bid_for_auction_slot(pool, bidder, bid_min=None, bid_max=None, auth_accounts
     if owned:
         transfer_lp_tokens(refund, from_=bidder, to=pool.auction_slot.owner)
         
-    burn_lp_tokens(price - refund, from_=bidder)  # rounded down, may be zero
+    # With fixCleanup3_5_0, a zero price or burn fails (tecPRECISION_LOSS), and so does
+    # a burn that leaves too few LP tokens (tecAMM_FAILED). See Failure Conditions.
+    burn_lp_tokens(price - refund, from_=bidder)  # rounded down
 
     pool.auction_slot.owner = bidder
     pool.auction_slot.expiration = current_time + 24 hours

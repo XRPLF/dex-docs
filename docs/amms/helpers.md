@@ -295,7 +295,7 @@ Swap formulas are used when trading assets through the AMM pool.
 
 Calculate output amount given a specific input amount.[^swap-asset-in] It answers the question: "If I provide X amount of input asset, how much output asset do I receive?"
 
-[^swap-asset-in]: `swapAssetIn`: [`AMMHelpers.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/ledger/helpers/AMMHelpers.h#L424-L477)
+[^swap-asset-in]: `swapAssetIn`: [`AMMHelpers.h`](https://github.com/XRPLF/rippled/blob/3.5.0/include/xrpl/ledger/helpers/AMMHelpers.h#L395-L442)
 
 This function uses the formula `out = B - (A * B) / (A + in * (1 - fee))`, but with rounding at every step to protect the AMM pool. Used by [`BookStep`](../flow/steps.md#54-amm-integration) in the payment engine when consuming AMM liquidity. The function rounds downward, ensuring the pool gives out slightly less than the theoretical amount to protect against precision-based value leakage.
 
@@ -334,7 +334,7 @@ def swapAssetIn(
 
 Calculate required input amount for a specific desired output.[^swap-asset-out] It answers the question: "If I want to receive Y amount of output asset, how much input asset must I provide?"
 
-[^swap-asset-out]: `swapAssetOut`: [`AMMHelpers.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/ledger/helpers/AMMHelpers.h#L490-L543)
+[^swap-asset-out]: `swapAssetOut`: [`AMMHelpers.h`](https://github.com/XRPLF/rippled/blob/3.5.0/include/xrpl/ledger/helpers/AMMHelpers.h#L454-L501)
 
 This is the inverse of [`swapAssetIn`](#311-swapassetin). It uses the formula `in = ((A * B) / (B - out) - A) / (1 - fee)` to determine how much input is needed to extract a specific output amount while maintaining the pool ratio. Used by [`BookStep`](../flow/steps.md#54-amm-integration) when the payment engine needs to deliver a specific amount.
 
@@ -407,11 +407,11 @@ xrpld --unittest=AMMCalc --unittest-arg "swapout,A(USD(1000),EUR(10000)),EUR(500
 
 Calculate an AMM offer size such that after the swap, the pool's reserve ratio equals a target quality (typically the best CLOB offer quality).[^change-spot-price-quality]
 
-[^change-spot-price-quality]: `changeSpotPriceQuality`: [`AMMHelpers.h`](https://github.com/XRPLF/rippled/blob/3.4.0/include/xrpl/ledger/helpers/AMMHelpers.h#L328-L435)
+[^change-spot-price-quality]: `changeSpotPriceQuality`: [`AMMHelpers.h`](https://github.com/XRPLF/rippled/blob/3.5.0/include/xrpl/ledger/helpers/AMMHelpers.h#L326-L370)
 
 This function is called from `AMMLiquidity::getOffer()` during single-path pathfinding when integrating AMM and CLOB (Central Limit Order Book) liquidity.[^amm-liquidity-get-offer] When a CLOB quality is available for comparison, this function sizes the AMM offer so that consuming it would move the AMM's spot price to match the best CLOB offer quality.
 
-[^amm-liquidity-get-offer]: AMMLiquidity getOffer usage: [`AMMLiquidity.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/AMMLiquidity.cpp#L202-L203)
+[^amm-liquidity-get-offer]: AMMLiquidity getOffer usage: [`AMMLiquidity.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/AMMLiquidity.cpp#L179-L180)
 
 The algorithm calculates one side of the offer first and derives the other side from it. When that first side is integral (XRP or an MPT), it is rounded down, which can only improve the offer's quality. An integral asset's minimum unit can be significant for a small offer. If such a side were derived second, its rounding could leave the offer below the target quality, and the offer might fail to generate. So the algorithm calculates the economically coarser integral side first. It starts with takerGets when the output asset is integral and either the input asset is fractional (an IOU), or both assets are integral and one output unit costs at least one input unit at the target quality. Otherwise it starts with takerPays. Before 3.4.0, only an XRP output started with takerGets. XRP/IOU and IOU-only pools behave the same as before. Pools with an MPT, including XRP/MPT pools, now follow the rule above.
 

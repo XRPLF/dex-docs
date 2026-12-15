@@ -97,7 +97,7 @@ Flow executes in one of two contexts, determined by the transaction type that in
 
 - **[Payment](../payments/README.md)**: Triggered by Payment transactions (and similar operations like check cashing or cross-chain transfers). Flow moves value from a source account to a destination account, potentially through multiple intermediate steps.
 
-- **[Offer Crossing](../offers/README.md)**: Triggered when creating or modifying offers (OfferCreate/OfferCancel transactions). When a new offer is placed, it may immediately match against existing offers in the order book, causing Flow to execute the exchange.
+- **[Offer Crossing](../offers/README.md)**: Triggered when creating or modifying offers (OfferCreate transactions). When a new offer is placed, it may immediately match against existing offers in the order book, causing Flow to execute the exchange.
 
 The context affects step behavior throughout the flow process. Steps receive the context through the `offerCrossing` field in `StrandContext`, which factory functions use to instantiate either payment-specific or offer-crossing-specific implementations (e.g., `DirectIPaymentStep` vs `DirectIOfferCrossingStep`).
 
@@ -130,14 +130,14 @@ The context affects step behavior throughout the flow process. Steps receive the
 
 [^directipaymentstep]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/paths/DirectStep.cpp#L231-L279)
 [^directioffercrossingstep]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/paths/DirectStep.cpp#L282-L337)
-[^bookpaymentstep]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L282-L369)
-[^bookoffercrossingstep]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L373-L557)
+[^bookpaymentstep]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L320-L407)
+[^bookoffercrossingstep]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L410-L590)
 [^xrpendpointpaymentstep]: [`XRPEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/XRPEndpointStep.cpp#L167-L187)
 [^xrpendpointoffercrossingstep]: [`XRPEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/paths/XRPEndpointStep.cpp#L189-L240)
 [^mptendpointpaymentstep]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L250-L289)
 [^mptendpointoffercrossingstep]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L292-L334)
 [^iouamount]: [`IOUAmount.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/protocol/IOUAmount.h#L24-L91)
-[^xrpamount]: [`XRPAmount.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/protocol/XRPAmount.h#L19-L237)
+[^xrpamount]: [`XRPAmount.h`](https://github.com/XRPLF/rippled/blob/3.5.0/include/xrpl/protocol/XRPAmount.h#L25-L242)
 [^mptamount]: [`MPTAmount.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/protocol/MPTAmount.h#L16-L83)
 [^make-directstepi]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/DirectStep.cpp#L922-L947)
 [^make-bookstepii]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L1521-L1525)
@@ -435,6 +435,7 @@ The base class `DirectStepI` provides[^directstepi-check] common validation that
 - `terNO_LINE`[^check-no-ripple-line]: The previous step is also a DirectStep (two consecutive DirectSteps). `checkNoRipple` reads the two trust lines that connect to the intermediate account (the source of the current step): one from the source of the previous step and one to the destination of the current step. This check fails if either trust line does not exist.
 - `terNO_RIPPLE`[^check-no-ripple]: The previous step is also a DirectStep and the intermediate account has NoRipple set on **both** trust lines. If either trust line has NoRipple cleared on the intermediate account's side, rippling is allowed and this check passes.
 - `temBAD_PATH_LOOP`[^check-bad-path-loop-book][^check-bad-path-loop-seen]: Path loop detected. Either the source-side issue was already output by a book step other than the immediately preceding one (`seenBookOuts`), or the asset already appears in the `seenDirectAssets` loop-detection set for this direction.
+- `tecNO_LINE` or `tecNO_AUTH`[^check-lptoken-auth]: The step moves LP tokens between their AMM and a holder who is not authorized for at least one of the pool assets (requires `fixCleanup3_5_0` amendment)
 
 [^check-bad-path-null]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/DirectStep.cpp#L829)
 [^check-bad-path-same]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/DirectStep.cpp#L835)
@@ -446,7 +447,8 @@ The base class `DirectStepI` provides[^directstepi-check] common validation that
 [^check-no-ripple]: [`StepChecks.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/tx/paths/detail/StepChecks.h#L86) - called from [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/DirectStep.cpp#L859)
 [^check-bad-path-loop-book]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/DirectStep.cpp#L885)
 [^check-bad-path-loop-seen]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/DirectStep.cpp#L894)
-[^directstepi-check]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/DirectStep.cpp#L824-L906)
+[^check-lptoken-auth]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/DirectStep.cpp#L906-L922)
+[^directstepi-check]: [`DirectStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/DirectStep.cpp#L824-L925)
 
 ## 2.2. DirectIPaymentStep (Payment-Specific Implementation)
 
@@ -814,7 +816,7 @@ def qualitiesSrcIssues(prevDebtDir):
 
 ## 4.4. `check` Implementation
 
-[^mptendpointstep-check]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L821-L900)
+[^mptendpointstep-check]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L853-L936)
 
 **Common checks[^mptendpointstep-check] (both payment and offer crossing):**
 [^mptendpointstep-check-bad-path-null]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L824-L828)
@@ -823,7 +825,7 @@ def qualitiesSrcIssues(prevDebtDir):
 [^mptendpointstep-check-bad-path-loop]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L877-L883)
 [^mptendpointstep-check-bad-path-boundary]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L885-L890)
 [^mptendpointstep-check-bad-path-issuer]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L892-L897)
-[^mpt-common-freeze]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L849-L856)
+[^mpt-common-freeze]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L876-L892)
 [^mpt-common-seenbookouts]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L858-L873)
 
 - `temBAD_PATH`:
@@ -831,7 +833,7 @@ def qualitiesSrcIssues(prevDebtDir):
   - Step not at strand boundary (MPT endpoints must be first or last)[^mptendpointstep-check-bad-path-boundary]
   - Invalid src/dst (exactly one must be issuer)[^mptendpointstep-check-bad-path-issuer]
 - `terNO_ACCOUNT`[^mptendpointstep-check-no-account]: Source account does not exist
-- `terLOCKED`[^mpt-common-freeze]: the MPT is frozen at the endpoint account. A global freeze applies on the first step, or the holder's MPToken is individually frozen. This check is skipped when the step is both first and last (a pure issuer/holder issue or redeem).
+- `terLOCKED`[^mpt-common-freeze]: the MPT is frozen at the endpoint account. A global freeze applies on the first step, or the holder's MPToken is individually frozen. A vault share inherits a freeze of the underlying asset on the holder or on the vault. This check is skipped when the step is both first and last (a pure issuer/holder issue or redeem).
 - `temBAD_PATH_LOOP`[^mptendpointstep-check-bad-path-loop]: MPT issue appears multiple times in the same role (source or destination) within a strand. Since MPTEndpointStep can only appear at strand boundaries, each strand tracks seen assets separately for source-side (`seenDirectAssets[0]`) and destination-side (`seenDirectAssets[1]`). If the same MPT issue appears twice on the same side, it would count the same issuer's liquidity pool multiple times, leading to incorrect flow calculations. `temBAD_PATH_LOOP` is also returned if this MPT issue was already produced as a book step's output earlier in the strand (tracked in `seenBookOuts`), unless that book step is the immediately preceding step[^mpt-common-seenbookouts]
 
 **Payment-specific (`MPTEndpointPaymentStep`):**[^mptendpointstep-check-payment]
@@ -885,8 +887,8 @@ The reverse pass (`revImp`) works backwards from the desired output amount, iter
 
 In the actual implementation, both `revImp`[^revimp-eachoffer] and `fwdImp`[^fwdimp-eachoffer] create lambda functions called `eachOffer` that capture local variables (like `remainingOut`/`remainingIn`, `savedIns`, `savedOuts`, and `result`) by reference. Each method calls `forEachOffer()`, passing its lambda as the callback parameter.
 
-[^revimp-eachoffer]: `revImp` lambda callback creation: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L1019-L1064)
-[^fwdimp-eachoffer]: `fwdImp` lambda callback creation: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/BookStep.cpp#L1205-L1320)
+[^revimp-eachoffer]: `revImp` lambda callback creation: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L1320-L1376)
+[^fwdimp-eachoffer]: `fwdImp` lambda callback creation: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L1442-L1562)
 
 Inside `forEachOffer`, the first CLOB offer is fetched from the order book[^foreachoffer-traverse], then a single AMM synthetic offer is generated if the AMM's spot price can beat the CLOB quality[^foreachoffer-getammoffer] and processed first via the `eachOffer` callback. CLOB offers are then iterated one by one. For each offer (whether AMM or CLOB), `forEachOffer` calculates the offer amounts accounting for transfer fees and owner funding, then invokes the `eachOffer` callback with the calculated amounts.
 
@@ -896,7 +898,7 @@ Inside `forEachOffer`, the first CLOB offer is fetched from the order book[^fore
 The `eachOffer` callback first checks if `remainingOut <= 0` and returns `false` if the payment is already satisfied. Otherwise, it compares `stpAmt.out` (the amount that will flow through this step after accounting for transfer fees and owner funding)[^stpamt-calculation] against `remainingOut`. If the offer's output is less than or equal to the remaining output needed (`stpAmt.out <= remainingOut`), the offer is fully consumable - it consumes the offer and records its contribution to the step's total input and output, then returns `true` to continue (even if this offer satisfied the full amount, the callback returns `true` to ensure the offer is properly consumed; the next iteration will detect the zero remaining and stop).
 If the offer's output exceeds the remaining output needed (`stpAmt.out > remainingOut`), it calls `limitStepOut()` to adjust the amounts down to exactly what's needed, then partially consumes the offer and records the adjusted contribution, returning whether to continue based on whether the offer is fully consumed. When the callback returns `false`, `forEachOffer` stops iterating and returns control back to `revImp` or `fwdImp`.
 
-[^stpamt-calculation]: Step amount calculation with transfer fees and owner funding: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/BookStep.cpp#L785-L820)
+[^stpamt-calculation]: Step amount calculation with transfer fees and owner funding: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L879-L969)
 
 This callback architecture separates concerns: `forEachOffer` handles iteration mechanics - traversing the order book directory, generating AMM synthetic offers via `getAMMOffer`, comparing CLOB vs AMM quality to select the better source, performing asset-specific authorization checks, and verifying offer funding. The callback handles consumption decisions - comparing offer amounts against remaining needs and calling `limitStepOut` (adjusts offer amounts down when output exceeds what's needed) or `limitStepIn` (adjusts offer amounts down when input is limited) to scale offers appropriately. After the callback determines the amounts, it invokes `consumeOffer`, which performs the actual ledger updates: for CLOB offers, it adjusts the offer's TakerPays/TakerGets amounts and marks fully consumed offers for deletion; for AMM offers, it updates the AMM pool balances by transferring assets to/from the AMM account using `accountSend`.
 
@@ -904,6 +906,7 @@ This callback architecture separates concerns: `forEachOffer` handles iteration 
 
 ```python
 def consumeOffer(sb, offer, ofrAmt, stpAmt, ownerGives):
+    # An overflow while consuming the offer fails the strand and the offer stays (requires MPTokensV2)
     # No isCLOB() branch: CLOB vs AMM is polymorphic, handled inside
     # the offer.send() and offer.consume() methods.
 
@@ -924,15 +927,15 @@ def consumeOffer(sb, offer, ofrAmt, stpAmt, ownerGives):
 The order book traversal in `forEachOffer` is implemented through `FlowOfferStream`[^flowofferstream-class], which extends `TOfferStreamBase`[^tofferstreambase-class] with permanent offer removal tracking. `TOfferStreamBase` contains a `BookTip` member and delegates directory iteration to it.[^offerstream-implementation] `BookTip` provides directory traversal sorted by quality, while `TOfferStreamBase` adds expiration checks, funding verification, and frozen asset handling. When processing each offer, `TOfferStreamBase::step()` calls `tip_.step()` to advance through the directory, then retrieves the offer entry via `tip_.entry()` and quality via `tip_.quality()`.
 
 [^flowofferstream-class]: [`OfferStream.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/tx/paths/OfferStream.h#L129-L149)
-[^tofferstreambase-class]: [`OfferStream.h`](https://github.com/XRPLF/rippled/blob/3.2.0/include/xrpl/tx/paths/OfferStream.h#L15-L109)
-[^offerstream-implementation]: `TOfferStreamBase` implementation with `BookTip` delegation: [`OfferStream.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/paths/OfferStream.cpp#L205-L232)
+[^tofferstreambase-class]: [`OfferStream.h`](https://github.com/XRPLF/rippled/blob/3.5.0/include/xrpl/tx/paths/OfferStream.h#L40-L164)
+[^offerstream-implementation]: `TOfferStreamBase` implementation with `BookTip` delegation: [`OfferStream.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/OfferStream.cpp#L266-L296)
 
 `FlowOfferStream` adds the `permToRemove` collection, which tracks offers that should be permanently removed even if the strand is not applied. This is used by `forEachOffer` to track self-crossed offers and other invalid offers that need removal regardless of transaction outcome.
 
-During iteration, `TOfferStreamBase::step()` determines which offers to remove from the order book.[^offerstream-step] It marks offers for permanent removal when the ledger entry is missing, the offer has expired, either amount is zero, the asset is deep frozen, the offer owner's account is no longer in the offer's domain (for offers carrying a `DomainID`), or the owner has zero balance, or, for an MPT offer, reducing a partly funded offer overflows. Under the `fixCleanup3_3_0` amendment, the domain membership check runs only when the book being walked is a domain book. This keeps a hybrid offer's open-book entry consumable when its owner loses domain access, for example through credential expiry, until a domain-book walk removes the offer entirely. Without the amendment the check runs during any book walk, so losing domain access also removes a hybrid offer from open-book processing. For unfunded offers and tiny offers with reduced quality under `fixReducedOffersV1`, it distinguishes between offers that were already in that state versus offers that became that way during the current transaction by comparing balances in the current view against the pristine `cancelView`.
+During iteration, `TOfferStreamBase::step()` determines which offers to remove from the order book.[^offerstream-step] It marks offers for permanent removal when the ledger entry is missing, the offer has expired, either amount is zero, the asset is deep frozen, the offer owner's account is no longer in the offer's domain (for offers carrying a `DomainID`), or the owner has zero balance, or, for an MPT offer, reducing a partly funded offer overflows. It also removes an offer that trades an AMM's LP token when the owner is not authorized for at least one of the pool assets (requires `fixCleanup3_5_0` amendment). Under the `fixCleanup3_3_0` amendment, the domain membership check runs only when the book being walked is a domain book. This keeps a hybrid offer's open-book entry consumable when its owner loses domain access, for example through credential expiry, until a domain-book walk removes the offer entirely. Without the amendment the check runs during any book walk, so losing domain access also removes a hybrid offer from open-book processing. For unfunded offers and tiny offers with reduced quality under `fixReducedOffersV1`, it distinguishes between offers that were already in that state versus offers that became that way during the current transaction by comparing balances in the current view against the pristine `cancelView`.
 Only offers that were already unfunded or tiny are permanently removed from the ledger; offers that became unfunded or tiny during execution are simply skipped for this transaction but remain in the order book.
 
-[^offerstream-step]: Offer removal logic in `TOfferStreamBase::step()`: [`OfferStream.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/OfferStream.cpp#L224-L394)
+[^offerstream-step]: Offer removal logic in `TOfferStreamBase::step()`: [`OfferStream.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/OfferStream.cpp#L251-L459)
 
 For each valid offer that passes these checks, `TOfferStreamBase` verifies whether the offer owner has sufficient balance to cover their takerGets obligation.[^offerstream-funds-helper]
 For IOU issuers, this returns the full requested amount directly since they can issue unlimited amounts.
@@ -953,7 +956,7 @@ BookStep handles three asset types, each with different authorization requiremen
 - **Tokens (IOUs)**: Checked via `requireAuth`, which verifies the offer owner either has a trust line to the token issuer, or the issuer doesn't require authorization (`lsfRequireAuth` flag). If the issuer requires auth and the owner lacks the appropriate auth flag on their trust line, the offer is marked for removal.
 - **MPTs**: Require `requireAuth` (which checks the [`lsfMPTAuthorized`](../mpts/README.md#2221-flags) flag on the holder's MPToken) and `checkMPTDEX`, the MPT DEX permission check (it runs [`canTrade`](../mpts/README.md#361-cantrade) on both book assets and, where the owner is not the issuer, [`canTransfer`](../mpts/README.md#362-cantransfer) for the [`lsfMPTCanTransfer`](../mpts/README.md#2121-flags) flag). Walking the book creates no MPToken. When a consumed offer pays an MPT to an owner who is not its issuer and has no MPToken, BookStep creates it during consumption. During the walk, a missing MPToken passes the authorization check when the issuance does not require authorization.
 
-[^bookstep-auth]: Asset authorization checks in BookStep: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/BookStep.cpp#L744-L776). MPToken creation on consumption: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/BookStep.cpp#L927-L941)
+[^bookstep-auth]: Asset authorization checks in BookStep: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L834-L870). MPToken creation on consumption: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/BookStep.cpp#L927-L941)
 
 **Pseudocode notes:**
 
@@ -980,7 +983,7 @@ qualityThreshold_:      Quality              # crossing limit; filters individua
 
 ## 5.1. `revImp` Implementation
 
-[^bookstep-revimp]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L998-L1105)
+[^bookstep-revimp]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L1295-L1417)
 
 `BookStep::revImp`[^bookstep-revimp] executes the reverse pass, determining how much input is required to produce a desired output amount by consuming offers from the order book and AMM liquidity. Working backwards from the desired output, the method iterates through offers sorted by quality (best rates first), calculating how much of each offer can be consumed after accounting for transfer fees. It integrates AMM liquidity when available and competitive with CLOB offers, accumulating the total input required as it processes each liquidity source. The iteration continues until the desired output is satisfied or all available liquidity is exhausted, tracking which offers should be removed (expired, unfunded, or fully consumed) along the way.
 
@@ -1001,7 +1004,7 @@ def revImp(sb, out):
     result = (in=0, out=0)
     ins, outs = SortedMultiset(), SortedMultiset()  # per-offer amounts, re-summed after each offer
 
-    def eachOffer(offer, ofrAmt, stpAmt, ownerGives, rateIn, rateOut):
+    def eachOffer(offer, ofrAmt, stpAmt, ownerGives, rateIn, rateOut, limited):
         if remainingOut <= 0:
             return STOP
 
@@ -1011,7 +1014,8 @@ def revImp(sb, out):
             result = (in=sum(ins), out=sum(outs))
             remainingOut = out - result.out
             consumeOffer(sb, offer, ofrAmt, stpAmt, ownerGives)
-            return CONTINUE
+            # A limited offer keeps its remainder, and no more of that MPT can flow through this step
+            return STOP if limited else CONTINUE
 
         # Take only the part of this offer that is still missing
         limitStepOut(offer, ofrAmt, stpAmt, ownerGives, rateIn, rateOut, remainingOut)
@@ -1042,7 +1046,7 @@ def revImp(sb, out):
 
 ## 5.2. `fwdImp` Implementation
 
-[^bookstep-fwdimp]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/BookStep.cpp#L1186-L1362)
+[^bookstep-fwdimp]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L1419-L1603)
 
 `BookStep::fwdImp`[^bookstep-fwdimp] executes the forward pass, consuming available input to produce output. Unlike `revImp`, it asserts that the cache is already set from the reverse pass. A key aspect is handling rounding differences: the forward pass may produce more output than the reverse pass while consuming the same input (or less). When this occurs, `fwdImp` computes the input required to produce the cached output (from the reverse pass). If that input equals the input consumed in the forward pass, it uses the cached output; otherwise it keeps the forward calculation result.
 
@@ -1054,7 +1058,7 @@ def fwdImp(sb, in):
     result = (in=0, out=0)
     ins, outs = SortedMultiset(), SortedMultiset()  # per-offer amounts, re-summed after each offer
 
-    def eachOffer(offer, ofrAmt, stpAmt, ownerGives, rateIn, rateOut):
+    def eachOffer(offer, ofrAmt, stpAmt, ownerGives, rateIn, rateOut, limited):
         if remainingIn <= 0:
             return STOP
 
@@ -1067,7 +1071,7 @@ def fwdImp(sb, in):
             newIns.insert(stpAmt.in)
             lastOut = newOuts.insert(stpAmt.out)
             resultIn = sum(newIns)
-            keepGoing = True
+            keepGoing = not limited  # a limited offer keeps its remainder
         else:
             limitStepIn(offer, ofrAdj, stpAdj, ownerAdj, rateIn, rateOut, remainingIn)
             newIns.insert(remainingIn)
@@ -1120,7 +1124,7 @@ def fwdImp(sb, in):
 
 ## 5.3. `forEachOffer`
 
-[^bookstep-foreachoffer]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/BookStep.cpp#L701-L905)
+[^bookstep-foreachoffer]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L771-L1105)
 
 `BookStep::forEachOffer`[^bookstep-foreachoffer] iterates through available liquidity sources (order book offers and AMM offers) in quality order, calling a provided callback for each valid offer until the payment requirements are satisfied.
 
@@ -1133,7 +1137,7 @@ Given a callback function and the previous step's debt direction, this function:
    - Validates authorization via `requireAuth` (Tokens check trust lines, MPTs check holder authorization)
    - For MPTs, validates DEX/transfer permission via `checkMPTDEX` (`canTrade` plus `canTransfer`)
    - Checks offer funding and calculates transfer fees
-   - For MPT input on the first step, limits input amount to prevent issuer overflow. `MaximumAmount - OutstandingAmount` should never become negative.
+   - For MPT input, limits the input amount to what the issuer can still issue on the first step, and to `MaximumAmount` on later steps. `MaximumAmount - OutstandingAmount` should never become negative. A limited offer keeps its remainder and no further offer is consumed.
 6. Calls the callback with calculated amounts (offer amount, step amount, owner gives, transfer rates)
 7. Tracks which offers should be removed (self-crossable, expired, unfunded, invalid, or fully consumed)
 8. Stops when the callback returns false or the book is exhausted
@@ -1170,8 +1174,8 @@ def forEachOffer(sb, prevStepDir, callback):
     tipQuality = None
     offerAttempted = False
 
-    def removeOffer(offer):
-        if offer.key():  # an AMM offer has no ledger entry to remove
+    def removeOffer(offer, permanent=True):
+        if permanent and offer.key():  # an AMM offer has no ledger entry to remove
             offers.permRemove(offer)
 
         # Until an offer has been tried, iteration may move on to the next quality
@@ -1213,6 +1217,7 @@ def forEachOffer(sb, prevStepDir, callback):
 
             # An IOU issuer's own offer and an AMM offer count as fully funded.
             # Otherwise the offer shrinks to what the owner holds.
+            # An MPT offer also shrinks when ownerGives exceeds the maximum MPT amount.
             funds = ownerGives if offer.isFunded() else offers.ownerFunds()
             if funds < ownerGives:
                 ownerGives = funds
@@ -1221,19 +1226,41 @@ def forEachOffer(sb, prevStepDir, callback):
                 ofrAmt = offer.limitOut(ofrAmt, stpAmt.out, roundUp=False)
                 stpAmt.in = roundUp(ofrAmt.in * rIn / QUALITY_ONE)
 
-            # When an issuer pays with its own MPT through this first step, a non-issuer offer must
-            # not take more than the issuer can still issue, or OutstandingAmount would overflow
-            if assetIn is MPT and not prevStep_ and owner != assetIn.issuer:
-                available = accountFunds(sb, assetIn.issuer, assetIn)
-                if stpAmt.in > available:
-                    limitStepIn(offer, ofrAmt, stpAmt, ownerGives, rIn, rOut, available)
+                # Remove an offer that shrinks to nothing (requires MPTokensV2).
+                # If this transaction already spent the owner's funds, only skip it.
+                if MPTokensV2 and (stpAmt.out == 0 or ofrAmt.in == 0):
+                    removeOffer(offer, permanent=offers.ownerFundsUnchanged())
+                    return CONTINUE
 
+                # An MPT owner pays the fee on what it delivers, not all of its funds
+                if book_.out is MPT:
+                    ownerGives = roundUp(stpAmt.out * rOut / QUALITY_ONE)
+
+            # A non-issuer offer must not take more MPT than the issuer can still issue on the
+            # first step, or OutstandingAmount would overflow. Later steps cap it at MaximumAmount.
+            limited = False
+            if assetIn is MPT and owner != assetIn.issuer:
+                if not prevStep_:
+                    cap = accountFunds(sb, assetIn.issuer, assetIn)
+                    if cap <= 0:
+                        return STOP
+                    if stpAmt.in > cap:
+                        limitStepIn(offer, ofrAmt, stpAmt, ownerGives, rIn, rOut, cap)
+                        limited = True
+                elif ofrAmt.in > assetIn.maximumAmount:
+                    # The offer's input is capped at MaximumAmount, before the transfer fee
+                    cap = roundUp(assetIn.maximumAmount * rIn / QUALITY_ONE)
+                    limitStepIn(offer, ofrAmt, stpAmt, ownerGives, rIn, rOut, cap)
+                    limited = True
+
+            # Requires fixCleanup3_5_0: with more than one strand, an offer at a worse quality
+            # than the first one seen is not consumed in an iteration that removed offers
             offerAttempted = True
-            return callback(offer, ofrAmt, stpAmt, ownerGives, rIn, rOut)
+            return callback(offer, ofrAmt, stpAmt, ownerGives, rIn, rOut, limited)
 
         except Overflow:
-            # Only a crafted MPT offer can overflow, and MPT offers require MPTokensV2.
-            # The offer is removed for good.
+            # Requires MPTokensV2, or fixCleanup3_5_0 when the overflow happens before the callback.
+            # The offer is removed for good. Otherwise the transaction fails with tecINTERNAL.
             removeOffer(offer)
             return CONTINUE
 
@@ -1348,7 +1375,7 @@ Before generating an AMM offer, `AMMLiquidity::getOffer()`[^amm-spot-price-compa
 
 Once `AMMLiquidity::getOffer()`[^amm-getoffer-sizing] determines the AMM can compete (spot price quality beats CLOB), it must decide how much liquidity to offer. The sizing strategy depends on whether the payment uses multiple paths or a single path.
 
-[^amm-getoffer-sizing]: [`AMMLiquidity.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/paths/AMMLiquidity.cpp#L183-L213)
+[^amm-getoffer-sizing]: [`AMMLiquidity.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/AMMLiquidity.cpp#L160-L189)
 
 The sizing strategy branches based on `ammContext_.multiPath()`:
 
@@ -1357,7 +1384,7 @@ The sizing strategy branches based on `ammContext_.multiPath()`:
 
 #### 5.4.3.1. `getOffer` Pseudo-Code
 
-The pseudocode assumes all relevant amendments are enabled (fixAMMv1_1, fixAMMv1_2). The actual implementation includes fallback behavior for pre-amendment ledgers. See source code for complete amendment-conditional logic.
+The pseudocode assumes the `fixAMMv1_2` amendment is enabled. The actual implementation includes fallback behavior for pre-amendment ledgers. See source code for complete amendment-conditional logic.
 
 ```python
 def getOffer(view, clobQuality):
@@ -1468,7 +1495,7 @@ If there is no CLOB offer to compete against (`clobQuality == std::nullopt`):
 
 **Case 2: CLOB Quality Available**[^amm-change-spot-price]
 
-[^amm-change-spot-price]: [`AMMLiquidity.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/AMMLiquidity.cpp#L210-L215)
+[^amm-change-spot-price]: [`AMMLiquidity.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/AMMLiquidity.cpp#L179-L183)
 
 The [`changeSpotPriceQuality()`](../amms/helpers.md#314-changespotpricequality) function calculates an offer size such that after the swap, the AMM's new spot price quality equals the CLOB quality:
 
@@ -1488,7 +1515,7 @@ The `maxOffer()` function provides the largest possible offer from the pool:
 
 The `qualityUpperBound` method[^bookstep-qualityupperbound] estimates the best quality the BookStep can achieve. It retrieves the best offer quality (from either CLOB or AMM) and adjusts it for transfer fees.
 
-[^bookstep-qualityupperbound]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L572-L586)
+[^bookstep-qualityupperbound]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L603-L619)
 
 This quality estimate is used for [strand sorting](README.md#6-iterative-strands-evaluation-strandsflow) during multi-path payment evaluation and, when a `limitQuality` constraint is specified, for calculating the maximum output amount that maintains the required quality threshold in single-path payments.
 
@@ -1501,7 +1528,7 @@ For offer crossing, the adjustment strategy differs: CLOB offers and multi-path 
 
 The `qualityUpperBound` method[^bookstep-qualityupperbound-impl] for BookStep retrieves the best available offer quality from the order book (either the top CLOB offer or AMM spot price), determines the debt direction for this step, and adjusts the quality to account for transfer fees. For AMM offers, transfer fees are waived on output.
 
-[^bookstep-qualityupperbound-impl]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/BookStep.cpp#L572-L586)
+[^bookstep-qualityupperbound-impl]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L603-L619)
 
 The method calls the polymorphic `adjustQualityWithFees()` function, which has different implementations for [payment steps](#553-adjustqualitywithfees---bookpaymentstep-implementation) versus [offer crossing steps](#554-adjustqualitywithfees---bookoffercrossingstep-implementation).
 
@@ -1591,9 +1618,6 @@ The quality adjustment logic:
 def adjustQualityWithFees(ofrQ, prevStepDir, offerType):
     # Offer crossing waives the fee when the offer owner is the strand destination.
     # Assuming no fee keeps qualityUpperBound an upper bound.
-    if not fixAMMv1_1_enabled:
-        return ofrQ
-
     # A CLOB offer's quality is fixed, and a multi-path AMM offer's Fibonacci sizing keeps its quality stable
     if offerType == CLOB or (ammLiquidity_ and ammLiquidity_.multiPath()):
         return ofrQ
@@ -1613,7 +1637,10 @@ The `check` method validates the BookStep configuration and ensures no loops exi
 - `temBAD_PATH`: Book input and output assets are the same
 - `temBAD_PATH`: Currency is inconsistent with issuer (XRP with non-XRP issuer or vice versa)
 - `temBAD_PATH_LOOP`: Book output asset already seen in another BookStep or DirectStep (prevents offer unfunding loops)
+- `temBAD_PATH_LOOP`: Book output is the MPT that the strand's source issues and pays into the first BookStep (requires `MPTokensV2` amendment)[^bookstep-check-issuer-loop]
 - `tecNO_ISSUER`: Input or output issuer account does not exist
+
+[^bookstep-check-issuer-loop]: [`BookStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/BookStep.cpp#L1659-L1678)
 
 **Asset-specific checks (when previous step is DirectStep or MPTEndpointStep):**
 

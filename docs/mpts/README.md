@@ -241,13 +241,13 @@ Creating an `MPTokenIssuance` always requires one owner reserve. The issuer's `O
 
 Under the `Sponsor` amendment, the issuance's reserve can be covered by a reserve sponsor recorded in the entry's `Sponsor` field. The sponsor, rather than the issuer, then bears the reserve, and destroying the issuance releases it against the recorded sponsor. The sponsorship mechanism is described in the [transactions documentation](../transactions/README.md).[^mpt-sponsor]
 
-[^mpt-sponsor]: [`SponsorHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/ledger/helpers/SponsorHelpers.cpp#L28-L61), [`SponsorHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/ledger/helpers/SponsorHelpers.cpp#L267-L285), [`MPTokenIssuanceCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceCreate.cpp#L123-L229)
+[^mpt-sponsor]: [`SponsorHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/ledger/helpers/SponsorHelpers.cpp#L29-L64), [`SponsorHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/ledger/helpers/SponsorHelpers.cpp#L271-L291), [`MPTokenIssuanceCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceCreate.cpp#L123-L229)
 
 ## 2.2. MPToken Ledger Entry
 
 The `MPToken` ledger entry (type `ltMPTOKEN = 0x007f`)[^mpt-ledger-layout] tracks an individual holder's balance and settings for a specific MPT issuance.
 
-[^mpt-ledger-layout]: [`ledger_entries.macro`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/detail/ledger_entries.macro#L417-L431)
+[^mpt-ledger-layout]: [`ledger_entries.macro`](https://github.com/XRPLF/rippled/blob/3.5.0/include/xrpl/protocol/detail/ledger_entries.macro#L427-L445)
 
 ### 2.2.1. Object Identifier
 
@@ -285,7 +285,7 @@ The `MPTokenIssuance` key is calculated as `SHA512-Half(0x007E, MPTID)` where `0
 - `MPTAmount`: bounded by `kMaxMpTokenAmount` (2^63-1, `0x7FFFFFFFFFFFFFFF`). The issuance-wide `MaximumAmount` (if set) caps the issuance's total `OutstandingAmount` across all holders, not any single holder's balance.[^mpt-supply-cap]
 - `LockedAmount`: only ever populated by MPT escrows. Escrow creation requires `lsfMPTCanEscrow` on the issuance, so a non-zero `LockedAmount` implies the issuance has `lsfMPTCanEscrow` set.[^mpt-locked-escrow]
 
-[^mpt-supply-cap]: [`isMPTOverflow`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/ledger/helpers/MPTokenHelpers.cpp#L973-L983), [`maxMPTAmount`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/ledger/helpers/MPTokenHelpers.cpp#L949-L960)
+[^mpt-supply-cap]: [`isMPTOverflow`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/ledger/helpers/MPTokenHelpers.cpp#L973-L983), [`maxMPTAmount`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/ledger/helpers/MPTokenHelpers.cpp#L1044-L1064)
 [^mpt-locked-escrow]: [`EscrowCreate.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/transactors/escrow/EscrowCreate.cpp#L279-L281)
 
 #### 2.2.2.1. Flags
@@ -536,7 +536,7 @@ The `tfMPTSet*` flags only enable capability flags. Enabling a flag whose `tif*`
 
 **Static validation**[^mptissuanceset-static-validation]
 
-[^mptissuanceset-static-validation]: Static validation (preflight): [`checkExtraFeatures`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L27-L34), [`getFlagsMask`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L36-L40), [`preflight`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L42-L133)
+[^mptissuanceset-static-validation]: Static validation (preflight): [`checkExtraFeatures`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L27-L34), [`getFlagsMask`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L36-L40), [`preflight`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L41-L140)
 
 - `temDISABLED`:
   - [MPTokensV1](https://xrpl.org/resources/known-amendments#mptokensv1) amendment is not enabled
@@ -560,7 +560,7 @@ The `tfMPTSet*` flags only enable capability flags. Enabling a flag whose `tif*`
 
 **Validation against the ledger view**[^mptissuanceset-preclaim-validation]
 
-[^mptissuanceset-preclaim-validation]: Validation against ledger view (preclaim): [`preclaim`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L135-L265)
+[^mptissuanceset-preclaim-validation]: Validation against ledger view (preclaim): [`preclaim`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L142-L317)
 
 - `terNO_ACCOUNT`: Signing account does not exist (enforced by the base transactor, before `MPTokenIssuanceSet` preclaim)
 - `tecOBJECT_NOT_FOUND`:
@@ -583,7 +583,7 @@ The `tfMPTSet*` flags only enable capability flags. Enabling a flag whose `tif*`
 
 **Validation during doApply**[^mptissuanceset-doapply-validation]
 
-[^mptissuanceset-doapply-validation]: Validation during doApply: [`MPTokenIssuanceSet.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L268-L400)
+[^mptissuanceset-doapply-validation]: Validation during doApply: [`MPTokenIssuanceSet.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceSet.cpp#L319-L507)
 
 - `tecINTERNAL`: `MPTokenIssuance` does not exist
 
@@ -861,7 +861,7 @@ MPT payments transfer Multi-Purpose Tokens between accounts. Depending on whethe
 
 **Prerequisites**: Both source and destination must have `MPToken` entries (created via `MPTokenAuthorize` transaction) unless one party is the issuer. The issuer never has an `MPToken` entry.
 
-If the `MPTokenIssuance` has a `DomainID` set, the receiving account must be authorized for that domain to receive the MPT (see [MPT DomainID and Authorization](#11-domainid-and-authorization)). Authorization is verified during payment processing via `requireAuth` (in `doApply` for the direct path, and in the strand step for the Flow path): the receiver passes if its existing `MPToken` has `lsfMPTAuthorized` set, or if it holds valid, non-expired credentials for the issuance's `DomainID`. `requireAuth` does not create an `MPToken`; the receiver must already have one (see Prerequisites above). Only the receiver's authorization is checked, not the sender's.
+If the `MPTokenIssuance` has a `DomainID` set, the receiving account must be authorized for that domain to receive the MPT (see [MPT DomainID and Authorization](#11-domainid-and-authorization)). Authorization is verified during payment processing via `requireAuth` (in `doApply` for the direct path, and in the strand step for the Flow path): the receiver passes if its existing `MPToken` has `lsfMPTAuthorized` set, or if it holds valid, non-expired credentials for the issuance's `DomainID`. `requireAuth` does not create an `MPToken`; the receiver must already have one (see Prerequisites above). The sender's authorization is checked the same way.
 
 ## 4.1. Transfer Scenarios
 
@@ -890,9 +890,9 @@ sequenceDiagram
 
 **Net effect**: Total supply increases by the sent amount.
 
-Minting fails with `tecPATH_DRY` if it would push `OutstandingAmount` above the issuance's `MaximumAmount` (which defaults to `kMaxMpTokenAmount` when unset).[^mpt-mint-cap]
+Minting cannot push `OutstandingAmount` above the issuance's `MaximumAmount` (which defaults to `kMaxMpTokenAmount` when unset). A payment that would exceed it fails with `tecPATH_PARTIAL`. With `MPTokensV2`, the payment fails with `tecPATH_DRY` when the issuance is already at `MaximumAmount`, and a partial payment delivers what can still be issued.[^mpt-mint-cap]
 
-[^mpt-mint-cap]: [`directSendNoFeeMPT`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/ledger/helpers/TokenHelpers.cpp#L1076-L1087)
+[^mpt-mint-cap]: [`directSendNoFeeMPT`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/ledger/helpers/TokenHelpers.cpp#L1076-L1087), [`Payment.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L788-L791), [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L391-L398)
 
 ### 4.1.2. Holder Burning (Holder -> Issuer)
 
@@ -942,7 +942,7 @@ sequenceDiagram
     Note over IS: OutstandingAmount: 1000 -> 999<br/>(net: -1 fee burned)
 ```
 
-1. Calculate the transfer fee: `actualAmount = amount * transferRate`, where `transferRate = 1 + sfTransferFee / 100000` (`sfTransferFee` is in tenths of a basis point: 1000 = 1%, 50000 = 50%)
+1. Calculate the transfer fee: `actualAmount = amount * transferRate`, where `transferRate = 1 + sfTransferFee / 100000` (`sfTransferFee` is in tenths of a basis point: 1000 = 1%, 50000 = 50%). The product is rounded up to a whole unit. On the direct path it is rounded up only under the `fixCleanup3_5_0` amendment. Without the amendment the direct path rounds to the nearest unit.[^mpt-fee-rounding]
 2. **Credit step** (through issuer to receiver):
    - Increase `OutstandingAmount` on `MPTokenIssuance` by delivery amount
    - Increase `MPTAmount` on receiver's `MPToken` by delivery amount
@@ -955,6 +955,8 @@ sequenceDiagram
 - Sender pays: delivery amount + fee
 - Total supply decreases by: fee amount (burned from circulation)
 
+[^mpt-fee-rounding]: [`addTransferFee`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/ledger/helpers/TokenHelpers.cpp#L555-L561), [`directSendNoLimitMPT`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/ledger/helpers/TokenHelpers.cpp#L1356-L1374), [`Payment.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/payment/Payment.cpp#L723-L774)
+
 ## 4.2. Canonical MPT Amount Validation
 
 Under the `fixCleanup3_2_0` amendment, every transaction is checked at preflight for canonical MPT amounts. An MPT amount is canonical only when it is non-negative, has a zero exponent, and its mantissa does not exceed `kMaxMpTokenAmount` (`0x7FFFFFFFFFFFFFFF`). A transaction carrying a non-canonical MPT amount in any field is rejected with `temBAD_AMOUNT`. This applies to every MPT-bearing transaction, not just payments.[^mpt-canonical]
@@ -966,9 +968,9 @@ A `ValidAmounts` transaction invariant provides defense in depth: it rejects any
 
 ## 4.3. Locks under the Flow Path
 
-When MPTokensV2 is enabled, MPT payments run through the Flow engine and lock/freeze is enforced per Flow step in `MPTEndpointStep`. A global lock (`lsfMPTLocked` on the `MPTokenIssuance`) is checked on the first step, and an individual lock (`lsfMPTLocked` on a holder's `MPToken`) on each step; a locked step returns `terLOCKED`. A pure issuer-side transfer (minting or burning) is a single Flow step (both first and last) and is exempt from the freeze check, so it succeeds even when the MPT is globally locked.[^mpt-flow-lock]
+When MPTokensV2 is enabled, MPT payments run through the Flow engine and lock/freeze is enforced per Flow step in `MPTEndpointStep`. A global lock (`lsfMPTLocked` on the `MPTokenIssuance`) is checked on the first step, and an individual lock (`lsfMPTLocked` on a holder's `MPToken`) on each step. Each step also treats a vault share as locked when the underlying asset is frozen for the holder or for the vault. A locked step returns `terLOCKED`. A pure issuer-side transfer (minting or burning) is a single Flow step (both first and last) and is exempt from the freeze check, so it succeeds even when the MPT is globally locked.[^mpt-flow-lock]
 
-[^mpt-flow-lock]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.2.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L843-L856)
+[^mpt-flow-lock]: [`MPTEndpointStep.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/paths/MPTEndpointStep.cpp#L876-L892)
 
 # 5. Confidential MPT Balances (ConfidentialTransfer Amendment)
 
@@ -990,9 +992,9 @@ Holders then use these transactions:
 Confidential holdings stay counted in `OutstandingAmount`, so `MPTokenIssuanceDestroy` keeps failing with `tecHAS_OBLIGATIONS` while confidential supply exists. `MPTokenAuthorize` with `tfMPTUnauthorize` fails with `tecHAS_OBLIGATIONS` while the issuance has confidential supply outstanding and the `MPToken` carries confidential fields. For non-issuer holders, spendable-balance computations count only the public `MPTAmount`, so confidential funds must be converted back before a regular Payment or DEX operation can move them.[^ct-interactions]
 
 [^ct-overview]: [`features.macro`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/detail/features.macro#L21), [`Protocol.h`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/Protocol.h#L489-L492), [`TER.h`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/TER.h#L133), [`TER.h`](https://github.com/XRPLF/rippled/blob/3.3.0/include/xrpl/protocol/TER.h#L371), [`ConfidentialTransfer.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/protocol/ConfidentialTransfer.cpp#L362-L395), [`ConfidentialTransfer.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/protocol/ConfidentialTransfer.cpp#L400-L412)
-[^ct-convert]: [`ConfidentialMPTConvert.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/token/ConfidentialMPTConvert.cpp#L73-L366)
+[^ct-convert]: [`ConfidentialMPTConvert.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/token/ConfidentialMPTConvert.cpp#L73-L382)
 [^ct-merge]: [`ConfidentialMPTMergeInbox.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/token/ConfidentialMPTMergeInbox.cpp#L41-L152)
-[^ct-send]: [`ConfidentialMPTSend.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/token/ConfidentialMPTSend.cpp#L161-L466)
-[^ct-convertback]: [`ConfidentialMPTConvertBack.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/token/ConfidentialMPTConvertBack.cpp#L149-L330)
-[^ct-clawback]: [`ConfidentialMPTClawback.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/token/ConfidentialMPTClawback.cpp#L54-L228)
+[^ct-send]: [`ConfidentialMPTSend.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/token/ConfidentialMPTSend.cpp#L160-L475)
+[^ct-convertback]: [`ConfidentialMPTConvertBack.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/token/ConfidentialMPTConvertBack.cpp#L149-L339)
+[^ct-clawback]: [`ConfidentialMPTClawback.cpp`](https://github.com/XRPLF/rippled/blob/3.5.0/src/libxrpl/tx/transactors/token/ConfidentialMPTClawback.cpp#L54-L235)
 [^ct-interactions]: [`MPTokenIssuanceDestroy.cpp`](https://github.com/XRPLF/rippled/blob/3.3.0/src/libxrpl/tx/transactors/token/MPTokenIssuanceDestroy.cpp#L21-L40), [`MPTokenAuthorize.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/tx/transactors/token/MPTokenAuthorize.cpp#L90-L104), [`TokenHelpers.cpp`](https://github.com/XRPLF/rippled/blob/3.4.0/src/libxrpl/ledger/helpers/TokenHelpers.cpp#L439-L459)
